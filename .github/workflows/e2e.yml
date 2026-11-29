@@ -1,0 +1,40 @@
+name: e2e (manual)
+
+# Manual trigger only: no schedule and no push/PR runs against the production site.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run tests (headless)
+        run: npx playwright test
+        env:
+          FLM_EMAIL: ${{ secrets.FLM_EMAIL }}
+          FLM_PASSWORD: ${{ secrets.FLM_PASSWORD }}
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+      - name: Upload traces and screenshots (failures)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results/
+          retention-days: 14
